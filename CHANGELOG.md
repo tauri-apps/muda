@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.22.1]
+
+- [`c8ee3ff`](https://www.github.com/tauri-apps/muda/commit/c8ee3ff77d348f041da68868221cd52e4370a8b2) ([#456](https://www.github.com/tauri-apps/muda/pull/456) by [@amrbashir](https://www.github.com/tauri-apps/muda/../../amrbashir)) Explicitly build docs.rs documentation for Linux, Windows, and macOS.
+
 ## [0.22.0]
 
 - [`3b69fc1`](https://www.github.com/tauri-apps/muda/commit/3b69fc1a61373ca769fa256dd7570218c3e0eea3) ([#438](https://www.github.com/tauri-apps/muda/pull/438)) **Breaking change** `MenuEvent::set_event_handler` now takes an `Option<MenuEventHandler>`, which is an `Arc<dyn Fn(MenuEvent) + Send + Sync>`, so wrap your closure in `Arc::new` and pass a plain `None` instead of `None::<fn(MenuEvent)>`. It also returns the handler it replaced, and passing that handler back restores it.
