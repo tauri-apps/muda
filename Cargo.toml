@@ -59,6 +59,8 @@ features = [
   "Win32_UI_HiDpi",
   "Win32_System_LibraryLoader",
   "Win32_UI_Controls",
+  "Win32_System_SystemInformation",
+  "Wdk_System_SystemServices",
 ]
 
 [target.'cfg(any(target_os = "linux", target_os = "dragonfly", target_os = "freebsd", target_os = "netbsd", target_os = "openbsd"))'.dependencies]
