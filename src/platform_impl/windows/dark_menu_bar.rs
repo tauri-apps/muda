@@ -11,10 +11,11 @@ use std::cell::Cell;
 use std::sync::LazyLock;
 use windows_sys::{
     s,
+    Wdk::System::SystemServices::RtlGetVersion,
     Win32::{
         Foundation::*,
         Graphics::Gdi::*,
-        System::LibraryLoader::*,
+        System::{LibraryLoader::*, SystemInformation::OSVERSIONINFOW},
         UI::{Accessibility::*, Controls::*, WindowsAndMessaging::*},
     },
 };
@@ -352,8 +353,21 @@ unsafe fn get_bitmap_info(bitmap: HBITMAP) -> Option<BITMAP> {
 }
 
 pub fn should_use_dark_mode(hwnd: super::Hwnd) -> bool {
-    should_apps_use_dark_mode() && !is_high_contrast() && is_dark_mode_allowed_for_window(hwnd as _)
+    *DARK_MODE_SUPPORTED
+        && should_apps_use_dark_mode()
+        && !is_high_contrast()
+        && is_dark_mode_allowed_for_window(hwnd as _)
 }
+
+// The uxtheme ordinals below only exist since Windows 10 1809 (build 17763),
+// on older versions they resolve to unrelated functions.
+static DARK_MODE_SUPPORTED: LazyLock<bool> = LazyLock::new(|| {
+    let mut info: OSVERSIONINFOW = unsafe { std::mem::zeroed() };
+    info.dwOSVersionInfoSize = std::mem::size_of::<OSVERSIONINFOW>() as _;
+    let status = unsafe { RtlGetVersion(&mut info) };
+
+    status >= 0 && info.dwBuildNumber >= 17763
+});
 
 static HUXTHEME: LazyLock<isize> =
     LazyLock::new(|| unsafe { LoadLibraryA(s!("uxtheme.dll")) as _ });
