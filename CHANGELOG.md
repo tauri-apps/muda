@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.22.2]
+
+- [`ff2918c`](https://www.github.com/tauri-apps/muda/commit/ff2918c27d044f2e037b5ad0e4a01fb227fd7911) ([#448](https://www.github.com/tauri-apps/muda/pull/448) by [@lucasfernog](https://www.github.com/tauri-apps/muda/../../lucasfernog)) Add iOS support, showing the menu in the iPadOS 26 menu bar with the new `Menu::init_for_uiapp` and `Menu::remove_for_uiapp`. Earlier versions use it for key commands and the keyboard shortcuts list. The first submenu fills the application menu, the others replace the system's menus, predefined items reuse the system's own commands, and `NativeIcon`s map to SF Symbols. Context menus are shown as edit menus on iOS 16 and later with the new `ContextMenu::show_context_menu_for_uiview`, where the last touch landed when no position is given.
+- [`b3458f3`](https://www.github.com/tauri-apps/muda/commit/b3458f362ecbfce23a5f69873fa626b8624e228e) ([#458](https://www.github.com/tauri-apps/muda/pull/458) by [@vthib](https://www.github.com/tauri-apps/muda/../../vthib)) On Windows, skip the undocumented uxtheme dark mode ordinals on versions older than Windows 10 1809, where they resolve to unrelated functions and could crash the process.
+
 ## [0.22.1]
 
 - [`c8ee3ff`](https://www.github.com/tauri-apps/muda/commit/c8ee3ff77d348f041da68868221cd52e4370a8b2) ([#456](https://www.github.com/tauri-apps/muda/pull/456) by [@amrbashir](https://www.github.com/tauri-apps/muda/../../amrbashir)) Explicitly build docs.rs documentation for Linux, Windows, and macOS.
