@@ -221,10 +221,15 @@ impl PlatformMenu {
     where
         W: IsA<gtk::Window>,
     {
-        self.gtk_menubars
+        let menu_bar = self
+            .gtk_menubars
             .get(&(window.as_ptr() as u32))
-            .ok_or(crate::Error::NotInitialized)?
-            .hide();
+            .ok_or(crate::Error::NotInitialized)?;
+        // A plain `hide()` is undone by `show_all()` on any ancestor, e.g. when the
+        // window is shown later. Opt out so the menu bar stays hidden until
+        // `show_for_gtk_window` is called.
+        menu_bar.set_no_show_all(true);
+        menu_bar.hide();
         Ok(())
     }
 
@@ -232,10 +237,13 @@ impl PlatformMenu {
     where
         W: IsA<gtk::Window>,
     {
-        self.gtk_menubars
+        let menu_bar = self
+            .gtk_menubars
             .get(&(window.as_ptr() as u32))
-            .ok_or(crate::Error::NotInitialized)?
-            .show_all();
+            .ok_or(crate::Error::NotInitialized)?;
+        // Undo the opt-out from `hide_for_gtk_window`.
+        menu_bar.set_no_show_all(false);
+        menu_bar.show_all();
         Ok(())
     }
 
