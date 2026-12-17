@@ -133,6 +133,8 @@ impl PlatformMenu {
         // so we need to create the menubar and its parent box
         if let Entry::Vacant(e) = self.gtk_menubars.entry(id) {
             let menu_bar = gtk::MenuBar::new();
+            // Keep window.show_all() from overriding the menubar's visibility.
+            menu_bar.set_no_show_all(true);
             e.insert(menu_bar);
             self.gtk_windows
                 .insert(id, window.upcast_ref::<gtk::Window>().downgrade());
@@ -221,15 +223,10 @@ impl PlatformMenu {
     where
         W: IsA<gtk::Window>,
     {
-        let menu_bar = self
-            .gtk_menubars
+        self.gtk_menubars
             .get(&(window.as_ptr() as u32))
-            .ok_or(crate::Error::NotInitialized)?;
-        // A plain `hide()` is undone by `show_all()` on any ancestor, e.g. when the
-        // window is shown later. Opt out so the menu bar stays hidden until
-        // `show_for_gtk_window` is called.
-        menu_bar.set_no_show_all(true);
-        menu_bar.hide();
+            .ok_or(crate::Error::NotInitialized)?
+            .hide();
         Ok(())
     }
 
@@ -237,13 +234,13 @@ impl PlatformMenu {
     where
         W: IsA<gtk::Window>,
     {
-        let menu_bar = self
-            .gtk_menubars
+        self.gtk_menubars
             .get(&(window.as_ptr() as u32))
-            .ok_or(crate::Error::NotInitialized)?;
-        // Undo the opt-out from `hide_for_gtk_window`.
-        menu_bar.set_no_show_all(false);
-        menu_bar.show_all();
+            .ok_or(crate::Error::NotInitialized)?
+            // we use show() instead of show_all() because
+            // we have no-show-all property set at creation
+            // and show_all() will skip this menu bar even when called on itself
+            .show();
         Ok(())
     }
 
