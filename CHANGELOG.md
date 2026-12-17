@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.22.3]
+
+- [`4f26916`](https://www.github.com/tauri-apps/muda/commit/4f269161da30696f20ca733fd107dd92156fedc1) ([#461](https://www.github.com/tauri-apps/muda/pull/461) by [@Siva-JR](https://www.github.com/tauri-apps/muda/../../Siva-JR)) On Linux (GTK3), keep the menu bar hidden after `hide_for_gtk_window` when the window is shown later. Previously `show_all()` on the window made the menu bar visible again, while `is_visible_on_gtk_window` kept reporting `false`.
+
 ## [0.22.2]
 
 - [`ff2918c`](https://www.github.com/tauri-apps/muda/commit/ff2918c27d044f2e037b5ad0e4a01fb227fd7911) ([#448](https://www.github.com/tauri-apps/muda/pull/448) by [@lucasfernog](https://www.github.com/tauri-apps/muda/../../lucasfernog)) Add iOS support, showing the menu in the iPadOS 26 menu bar with the new `Menu::init_for_uiapp` and `Menu::remove_for_uiapp`. Earlier versions use it for key commands and the keyboard shortcuts list. The first submenu fills the application menu, the others replace the system's menus, predefined items reuse the system's own commands, and `NativeIcon`s map to SF Symbols. Context menus are shown as edit menus on iOS 16 and later with the new `ContextMenu::show_context_menu_for_uiview`, where the last touch landed when no position is given.
