@@ -194,6 +194,14 @@ impl TryFrom<String> for Accelerator {
 }
 
 fn parse_accelerator(accelerator: &str) -> Result<Accelerator, AcceleratorParseError> {
+    // Some key names contain whitespace or a '+' sign, e.g. "numpad 0" or "numpad +"
+    // (the numpad add key). Before splitting on '+', try to interpret the whole
+    // string as a single key code with all whitespace removed.
+    let without_whitespace: String = accelerator.chars().filter(|c| !c.is_whitespace()).collect();
+    if let Ok(code) = parse_code(accelerator, &without_whitespace) {
+        return Ok(Accelerator::new(Modifiers::empty(), code));
+    }
+
     let (modifiers_str, code_str) = split_key_and_modifiers(accelerator)?;
     let modifiers = parse_modifiers(accelerator, modifiers_str)?;
     let code = parse_code(accelerator, code_str)?;
@@ -266,14 +274,18 @@ fn parse_modifier(accelerator: &str, token: &str) -> Result<Modifiers, Accelerat
 }
 
 fn parse_code(accelerator: &str, code: &str) -> Result<Code, AcceleratorParseError> {
-    let code = code.trim();
+    let trimmed = code.trim();
 
-    if code.is_empty() {
+    if trimmed.is_empty() {
         return Err(AcceleratorParseError::EmptyToken(accelerator.to_string()));
     }
 
-    parse_named_code(code)
-        .or_else(|| code.parse::<Code>().ok())
+    // Key names may contain spaces, e.g. "numpad 0" or "numpad enter",
+    // so match against a version with all whitespace removed.
+    let without_whitespace: String = trimmed.chars().filter(|c| !c.is_whitespace()).collect();
+
+    parse_named_code(&without_whitespace)
+        .or_else(|| without_whitespace.parse::<Code>().ok())
         .ok_or_else(|| AcceleratorParseError::UnsupportedKey(code.to_string()))
 }
 
@@ -281,6 +293,11 @@ fn parse_named_code(code: &str) -> Option<Code> {
     use Code::*;
 
     let code = match code.to_uppercase().as_str() {
+        "NUMPAD+" | "NUMPADADD" | "NUMADD" | "NUMPADPLUS" | "NUMPLUS" => NumpadAdd,
+        "NUMPAD-" | "NUMPADSUBTRACT" | "NUMSUBTRACT" => NumpadSubtract,
+        "NUMPAD*" | "NUMPADMULTIPLY" | "NUMMULTIPLY" => NumpadMultiply,
+        "NUMPAD/" | "NUMPADDIVIDE" | "NUMDIVIDE" => NumpadDivide,
+        "NUMPAD." | "NUMPADDECIMAL" | "NUMDECIMAL" => NumpadDecimal,
         "BACKQUOTE" | "`" => Backquote,
         "BACKSLASH" | "\\" => Backslash,
         "BRACKETLEFT" | "[" => BracketLeft,
@@ -377,13 +394,10 @@ fn parse_named_code(code: &str) -> Option<Code> {
         "NUMPAD7" | "NUM7" => Numpad7,
         "NUMPAD8" | "NUM8" => Numpad8,
         "NUMPAD9" | "NUM9" => Numpad9,
-        "NUMPADADD" | "NUMADD" | "NUMPADPLUS" | "NUMPLUS" => NumpadAdd,
         "NUMPADBACKSPACE" => NumpadBackspace,
         "NUMPADCLEAR" | "NUMCLEAR" => NumpadClear,
         "NUMPADCLEARENTRY" => NumpadClearEntry,
         "NUMPADCOMMA" => NumpadComma,
-        "NUMPADDECIMAL" | "NUMDECIMAL" => NumpadDecimal,
-        "NUMPADDIVIDE" | "NUMDIVIDE" => NumpadDivide,
         "NUMPADENTER" | "NUMENTER" => NumpadEnter,
         "NUMPADEQUAL" | "NUMEQUAL" => NumpadEqual,
         "NUMPADHASH" => NumpadHash,
@@ -392,11 +406,9 @@ fn parse_named_code(code: &str) -> Option<Code> {
         "NUMPADMEMORYRECALL" => NumpadMemoryRecall,
         "NUMPADMEMORYSTORE" => NumpadMemoryStore,
         "NUMPADMEMORYSUBTRACT" => NumpadMemorySubtract,
-        "NUMPADMULTIPLY" | "NUMMULTIPLY" => NumpadMultiply,
         "NUMPADPARENLEFT" => NumpadParenLeft,
         "NUMPADPARENRIGHT" => NumpadParenRight,
         "NUMPADSTAR" => NumpadStar,
-        "NUMPADSUBTRACT" | "NUMSUBTRACT" => NumpadSubtract,
         "ESCAPE" | "ESC" => Escape,
         "FN" => Fn,
         "FNLOCK" => FnLock,
@@ -623,6 +635,14 @@ impl TryFrom<String> for KeyAccelerator {
 }
 
 fn parse_key_accelerator(accelerator: &str) -> Result<KeyAccelerator, AcceleratorParseError> {
+    // Some key names contain whitespace or a '+' sign, e.g. "numpad 0" or "numpad +"
+    // (the numpad add key). Before splitting on '+', try to interpret the whole
+    // string as a single key with all whitespace removed.
+    let without_whitespace: String = accelerator.chars().filter(|c| !c.is_whitespace()).collect();
+    if let Ok(key) = parse_key(&without_whitespace) {
+        return Ok(KeyAccelerator::new(Modifiers::empty(), key));
+    }
+
     let (modifiers_str, key_str) = split_key_and_modifiers(accelerator)?;
     let mods = parse_modifiers(accelerator, modifiers_str)?;
     let key = parse_key(key_str)?;
@@ -635,9 +655,47 @@ fn parse_key(key: &str) -> Result<Key, AcceleratorParseError> {
         return Err(AcceleratorParseError::UnsupportedKey(key.to_string()));
     }
 
-    parse_named_key(trimmed)
-        .or_else(|| trimmed.parse::<Key>().ok())
+    // Key names may contain spaces, e.g. "numpad 0" or "numpad enter",
+    // so match against a version with all whitespace removed.
+    let without_whitespace: String = trimmed.chars().filter(|c| !c.is_whitespace()).collect();
+
+    parse_named_key(&without_whitespace)
+        .or_else(|| parse_numpad_key(&without_whitespace))
+        .or_else(|| without_whitespace.parse::<Key>().ok())
         .ok_or_else(|| AcceleratorParseError::UnsupportedKey(key.into()))
+}
+
+/// Maps numpad key names, e.g. "NUMPAD0" or "NUMPAD+", to the logical [`Key`]
+/// produced by pressing them. [`keyboard_types::Key`]'s `FromStr` implementation
+/// does not parse numpad key names on its own.
+fn parse_numpad_key(key: &str) -> Option<Key> {
+    let key = match key.to_ascii_uppercase().as_str() {
+        "NUMPAD0" => Key::Character("0".into()),
+        "NUMPAD1" => Key::Character("1".into()),
+        "NUMPAD2" => Key::Character("2".into()),
+        "NUMPAD3" => Key::Character("3".into()),
+        "NUMPAD4" => Key::Character("4".into()),
+        "NUMPAD5" => Key::Character("5".into()),
+        "NUMPAD6" => Key::Character("6".into()),
+        "NUMPAD7" => Key::Character("7".into()),
+        "NUMPAD8" => Key::Character("8".into()),
+        "NUMPAD9" => Key::Character("9".into()),
+        "NUMPAD+" => Key::Character("+".into()),
+        "NUMPAD-" => Key::Character("-".into()),
+        "NUMPAD*" => Key::Character("*".into()),
+        "NUMPAD/" => Key::Character("/".into()),
+        "NUMPAD." => Key::Character(".".into()),
+        "NUMPADENTER" => Key::Named(NamedKey::Enter),
+        "NUMPADDIVIDE" => Key::Character("/".into()),
+        "NUMPADMULTIPLY" => Key::Character("*".into()),
+        "NUMPADSUBTRACT" => Key::Character("-".into()),
+        "NUMPADADD" | "NUMPADPLUS" => Key::Character("+".into()),
+        "NUMPADDECIMAL" => Key::Character(".".into()),
+        "NUMPADEQUAL" => Key::Character("=".into()),
+        "NUMPADCOMMA" => Key::Character(",".into()),
+        _ => return None,
+    };
+    Some(key)
 }
 
 fn parse_named_key(key: &str) -> Option<Key> {
@@ -1077,6 +1135,50 @@ fn test_parse_accelerator() {
             id: 0,
         }
     );
+}
+
+#[test]
+fn test_parse_numpad_accelerator() {
+    // Numpad key names containing spaces, as produced by apps like Handy
+    // (https://github.com/tauri-apps/muda/issues/444)
+    for (text, expected_mods, expected_code) in [
+        ("numpad 0", Modifiers::empty(), Code::Numpad0),
+        ("numpad 9", Modifiers::empty(), Code::Numpad9),
+        ("numpad enter", Modifiers::empty(), Code::NumpadEnter),
+        ("numpad +", Modifiers::empty(), Code::NumpadAdd),
+        ("numpad -", Modifiers::empty(), Code::NumpadSubtract),
+        ("numpad *", Modifiers::empty(), Code::NumpadMultiply),
+        ("numpad /", Modifiers::empty(), Code::NumpadDivide),
+        ("numpad .", Modifiers::empty(), Code::NumpadDecimal),
+        ("numpadstar", Modifiers::empty(), Code::NumpadStar),
+        ("numpad star", Modifiers::empty(), Code::NumpadStar),
+        ("ctrl + numpad 0", Modifiers::CONTROL, Code::Numpad0),
+        ("shift + numpad 0", Modifiers::SHIFT, Code::Numpad0),
+    ] {
+        let parsed = text.parse::<Accelerator>().unwrap();
+        assert_eq!(parsed.mods, expected_mods, "Parsing \"{text}\" mods");
+        assert_eq!(parsed.key, expected_code, "Parsing \"{text}\" key");
+    }
+
+    for (text, expected_mods, expected_key) in [
+        ("numpad 0", Modifiers::empty(), Key::Character("0".into())),
+        ("numpad +", Modifiers::empty(), Key::Character("+".into())),
+        (
+            "ctrl + numpad 5",
+            Modifiers::CONTROL,
+            Key::Character("5".into()),
+        ),
+    ] {
+        let parsed = text.parse::<KeyAccelerator>().unwrap();
+        assert_eq!(
+            parsed.mods, expected_mods,
+            "Parsing KeyAccelerator \"{text}\" mods"
+        );
+        assert_eq!(
+            parsed.key, expected_key,
+            "Parsing KeyAccelerator \"{text}\" key"
+        );
+    }
 }
 
 #[test]
